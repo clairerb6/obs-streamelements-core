@@ -57,6 +57,10 @@ Note:
 
 ### Arch Linux with native OBS 33
 
+For a system-wide installation managed by pacman, see the
+[Arch PKGBUILD and installation guide](packaging/arch/README.md).
+The following steps build a separate test installation.
+
 Arch bundles `obs-browser` with OBS 33. To run the custom browser without
 loading two copies or changing system files, use a private copy of the
 native OBS package. Keep the companion checkout described above in
@@ -233,6 +237,13 @@ sudo dnf install \
 
 Nota:
 - Mantener consistente la familia FFmpeg (evitar mezclar sin control `*-free` de Fedora con paquetes de RPMFusion).
+
+### Arch Linux con OBS 33 nativo
+
+Para instalar OBS con SE.Live y el navegador personalizado mediante pacman,
+consulta la [guía del PKGBUILD](packaging/arch/README.md). El paquete usa
+la configuración habitual de OBS. Para probarlo con un perfil independiente,
+usa [el script de compilación local](#arch-linux-with-native-obs-33).
 
 ### 4) Script de build
 
