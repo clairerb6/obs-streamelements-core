@@ -767,7 +767,7 @@ void StreamElementsGlobalStateManager::Shutdown()
 		m_widgetManager->HideNotificationBar();
 		m_widgetManager->RemoveAllDockWidgets();
 		m_widgetManager->DestroyCurrentCentralBrowserWidget();
-		QApplication::sendPostedEvents();
+		SEDrainEventQueue();
 	}
 
 	streamelements_updater_shutdown();

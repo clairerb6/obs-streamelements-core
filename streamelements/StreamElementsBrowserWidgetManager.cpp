@@ -387,8 +387,23 @@ void StreamElementsBrowserWidgetManager::RemoveAllDockWidgets()
 {
 	std::lock_guard<std::recursive_mutex> guard(m_mutex);
 
-	while (m_browserWidgets.size()) {
-		RemoveDockWidget(m_browserWidgets.begin()->first.c_str());
+#ifdef __linux__
+	// closeBrowser runs a nested Qt event loop. Close the browsers while
+	// their parent docks and the WebSocket server are still alive. Use a
+	// snapshot because the loop can deliver another dock removal.
+	if (StreamElementsGlobalStateManager::IsInstanceAvailable() &&
+	    StreamElementsGlobalStateManager::GetInstance()->IsShuttingDown()) {
+		const auto widgets = m_browserWidgets;
+		for (const auto &[id, widget] : widgets) {
+			if (widget)
+				widget->DestroyBrowser();
+		}
+	}
+#endif
+	while (!m_browserWidgets.empty()) {
+		const auto id = m_browserWidgets.begin()->first;
+		if (!RemoveDockWidget(id.c_str()))
+			m_browserWidgets.erase(id);
 	}
 }
 

@@ -31,6 +31,7 @@
 #include <QStackedLayout>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 
 /* ========================================================================= */
 
@@ -355,16 +356,15 @@ StreamElementsBrowserWidget::StreamElementsBrowserWidget(
 
 	m_msgHandler = [this](std::shared_ptr<StreamElementsWebsocketApiServer::ClientInfo> source,
 			      CefRefPtr<CefProcessMessage> msg) {
-		std::shared_lock<decltype(s_widgetRegistryMutex)> lock;
-
-		if (!s_widgetRegistry.count(this))
-			return;
-
-		if (!m_requestedApiMessageHandler.get())
-			return;
-
-		m_requestedApiMessageHandler->OnProcessMessageReceived(source,
-								       msg, 0);
+		std::shared_ptr<StreamElementsApiMessageHandler> handler;
+		{
+			std::shared_lock lock(s_widgetRegistryMutex);
+			if (!s_widgetRegistry.count(this))
+				return;
+			handler = m_requestedApiMessageHandler;
+		}
+		if (handler)
+			handler->OnProcessMessageReceived(source, msg, 0);
 	};
 
 	StreamElementsGlobalStateManager::GetInstance()
@@ -550,6 +550,30 @@ StreamElementsBrowserWidget::StreamElementsBrowserWidget(
 	m_cefWidget->setContentsMargins(0, 0, 0, 0);
 	m_cefWidgetContainer->show();
 	m_cefWidget->show();
+#ifdef __linux__
+	// On startup the companion panel stops retrying as soon as CEF queues
+	// the creation task. That can leave a visible dock with no browser.
+	// A second show asks it to initialize only if it still has no browser.
+	if (!StreamElementsGlobalStateManager::GetInstance()->IsInitialized()) {
+		auto *retry = new QTimer(this);
+		retry->setSingleShot(true);
+		// QCefWidget comes from the dynamically loaded browser module.
+		// Cancel on first navigation so healthy panels keep focus.
+		connect(m_cefWidget, SIGNAL(urlChanged(QString)), retry, SLOT(stop()));
+		connect(retry, &QTimer::timeout, this, [this]() {
+			if (!m_cefWidget || !GetOwningDockWidget() ||
+			    !StreamElementsGlobalStateManager::IsInstanceAvailable() ||
+			    StreamElementsGlobalStateManager::GetInstance()->IsShuttingDown() ||
+			    !IsHostContainerActuallyVisible())
+				return;
+
+			m_cefWidget->hide();
+			UpdateCoords();
+			SyncBrowserViewVisibility();
+		});
+		retry->start(1500);
+	}
+#endif
 
 	setContentsMargins(0, 0, 0, 0);
 
@@ -585,9 +609,6 @@ StreamElementsBrowserWidget::StreamElementsBrowserWidget(
 				});
 		}
 	}
-
-	QObject::connect(this, &QObject::destroyed,
-			 [this](QObject *obj) { DestroyBrowser(); });
 }
 
 StreamElementsBrowserWidget*
@@ -677,8 +698,17 @@ void StreamElementsBrowserWidget::DestroyBrowser()
 					->IsShuttingDown();
 		}
 
-		// Avoid closeBrowser() during global shutdown. It spins a nested Qt
-		// event loop and can race with dock/toolbar destruction on Wayland.
+		// On Linux the manager closes live docks before detaching them.
+		// Once detached, avoid spinning a nested loop during Qt teardown.
+#ifdef __linux__
+		if (appIsShuttingDown && !QCoreApplication::closingDown() &&
+		    SEIsUiTeardownSafe()) {
+			auto *dock = GetOwningDockWidget();
+			if (dock && dock->parentWidget() &&
+			    dock->parentWidget() == obs_frontend_get_main_window())
+				appIsShuttingDown = false;
+		}
+#endif
 		if (!appIsShuttingDown) {
 			m_cefWidget->closeBrowser();
 		}
@@ -749,7 +779,8 @@ void StreamElementsBrowserWidget::focusInEvent(QFocusEvent *event)
 		     event->reason(), m_url.c_str());
 	}
 
-	m_cefWidget->setFocus();
+	if (m_cefWidget)
+		m_cefWidget->setFocus();
 }
 
 void StreamElementsBrowserWidget::focusOutEvent(QFocusEvent *event)
@@ -760,7 +791,8 @@ void StreamElementsBrowserWidget::focusOutEvent(QFocusEvent *event)
 		blog(LOG_INFO, "QWidget::focusOutEvent: %s", m_url.c_str());
 	}
 
-	if (event->reason() != Qt::MenuBarFocusReason && event->reason() != Qt::PopupFocusReason) {
+	if (m_cefWidget && event->reason() != Qt::MenuBarFocusReason &&
+	    event->reason() != Qt::PopupFocusReason) {
 		m_cefWidget->clearFocus();
 	}
 }
