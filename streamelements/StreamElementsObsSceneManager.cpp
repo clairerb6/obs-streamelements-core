@@ -2816,7 +2816,7 @@ void StreamElementsObsSceneManager::SerializeObsSceneItems(
 				item, scene, source, it,
 				context.list->GetSize(), true,
 				serializeProperties,
-				context.videoCompositionRef.get());
+				context.videoCompositionRef);
 
 			context.list->SetValue(context.list->GetSize(), item);
 		}

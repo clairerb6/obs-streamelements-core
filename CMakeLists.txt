@@ -42,7 +42,12 @@ endif()
 # sees -- so those three can never disagree. Exactly one backend is ever linked,
 # which is what keeps two of them from contending for the process-wide
 # exception filter.
-set(STREAMELEMENTS_CRASH_HANDLER "bugsplat"
+set(default_crash_handler "bugsplat")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	# The packaged backends only implement Windows and macOS.
+	set(default_crash_handler "none")
+endif()
+set(STREAMELEMENTS_CRASH_HANDLER "${default_crash_handler}"
 	CACHE STRING "Crash-reporting backend: bugsplat | sentry | none")
 set_property(CACHE STREAMELEMENTS_CRASH_HANDLER PROPERTY STRINGS bugsplat sentry none)
 
@@ -698,12 +703,6 @@ list(APPEND obs-streamelements-core_SOURCES
 		)
 	endif()
 endif(APPLE)
-
-if(UNIX AND NOT APPLE)
-	list(APPEND obs-streamelements-core_SOURCES
-		streamelements/StreamElementsCrashHandler_linux.cpp
-	)
-endif()
 
 # The factory is platform-agnostic and always compiles; the selected backend
 # contributes its own platform-specific implementation. A 'none' build gets the
