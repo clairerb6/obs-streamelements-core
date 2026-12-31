@@ -209,21 +209,22 @@ void StreamElementsBrowserDialog::DestroyBrowser(std::string reason)
 	if (!m_browser)
 		return;
 
-	blog(LOG_INFO,
-	     "[obs-streamelements-core]: StreamElementsBrowserDialog::DestroyBrowser('%s'): %s",
-	     reason.c_str(), m_url.c_str());
-
-	layout()->removeWidget(m_browser);
-
-	m_browser->DestroyBrowser();
-
-	if (StreamElementsGlobalStateManager::IsInstanceAvailable()) {
-		m_browser->deleteLater();
-	} else {
-		delete m_browser;
-	}
-
+	// closeBrowser pumps Qt events, so hide, close and finished can
+	// re-enter this function before the first call returns.
+	QPointer<StreamElementsBrowserWidget> browser = m_browser;
 	m_browser = nullptr;
+	layout()->removeWidget(browser);
+	blog(LOG_INFO, "[obs-streamelements-core]: closing browser dialog (%s)",
+	     reason.c_str());
+
+	browser->DestroyBrowser();
+	if (!browser)
+		return;
+
+	if (StreamElementsGlobalStateManager::IsInstanceAvailable())
+		browser->deleteLater();
+	else
+		delete browser.data();
 }
 
 void StreamElementsBrowserDialog::showEvent(QShowEvent* event)
@@ -259,16 +260,20 @@ int StreamElementsBrowserDialog::exec()
 	// Avoid direct nested QDialog::exec() on Linux/X11 where this dialog can
 	// intermittently crash in Qt paint path during SE modal flows.
 	QEventLoop loop;
+	bool finished = false;
 	const auto connection = QObject::connect(
 		this, &QDialog::finished, &loop,
-		[&result, &loop](int code) {
+		[&result, &loop, &finished](int code) {
+			finished = true;
 			result = code;
 			loop.quit();
 		});
 
 	setModal(true);
 	show();
-	loop.exec();
+	// A synchronous finish during show() would leave exec waiting forever.
+	if (!finished && isVisible())
+		loop.exec();
 	setModal(false);
 
 	QObject::disconnect(connection);

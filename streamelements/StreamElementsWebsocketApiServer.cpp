@@ -57,8 +57,10 @@ StreamElementsWebsocketApiServer::StreamElementsWebsocketApiServer()
 {
 	// Set logging settings
 	m_endpoint.set_error_channels(websocketpp::log::elevel::all);
-	m_endpoint.set_access_channels(websocketpp::log::alevel::all ^
-				       websocketpp::log::alevel::frame_payload);
+	// set_access_channels adds to the defaults. Clear them first so login
+	// payloads and high-volume frame dumps never reach the terminal.
+	m_endpoint.clear_access_channels(websocketpp::log::alevel::all);
+	m_endpoint.set_access_channels(websocketpp::log::alevel::access_core);
 
 	m_endpoint.init_asio();
 

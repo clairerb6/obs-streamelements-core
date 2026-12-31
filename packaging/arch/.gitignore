@@ -1,0 +1,7 @@
+/src/
+/pkg/
+/obs-browser/
+/obs-streamelements-core/
+*.pkg.tar.*
+*.src.tar.*
+*.log

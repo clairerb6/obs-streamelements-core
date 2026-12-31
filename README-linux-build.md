@@ -55,6 +55,41 @@ sudo dnf install \
 Note:
 - Keep FFmpeg packages consistent (avoid mixing Fedora `*-free` and RPMFusion stacks blindly).
 
+### Arch Linux with native OBS 33
+
+For a system-wide installation managed by pacman, see the
+[Arch PKGBUILD and installation guide](packaging/arch/README.md).
+The following steps build a separate test installation.
+
+Arch bundles `obs-browser` with OBS 33. To run the custom browser without
+loading two copies or changing system files, use a private copy of the
+native OBS package. Keep the companion checkout described above in
+`../obs-browser`, or set `OBS_BROWSER_DIR` to its path.
+
+Install the build tools and OBS runtime dependencies if needed:
+
+```bash
+sudo pacman -S --needed base-devel git cmake ninja nlohmann-json cef qt6-base obs-studio
+```
+
+From the repository root, pass the trusted OBS package from the pacman
+cache. Adjust the filename to match your version.
+
+```bash
+./_scripts/build-arch.sh /var/cache/pacman/pkg/obs-studio-33.0.3-1-x86_64.pkg.tar.zst
+./build-linux-arch/run-obs
+```
+
+The wrapper runs `build-linux.sh` with three jobs by default (override with
+`JOBS=2` on low-memory systems). It builds both modules and the browser
+helper. The browser replaces the bundled copy under `build-linux-arch/obs/usr`.
+SE.Live goes into the private profile’s user plugin directory. Launch with
+`run-obs` to use this copy. Skip `--install-user` for this setup.
+
+Settings, scenes and browser data for this test instance can be stored in
+`build-linux-arch/profile`. Back up that directory before removing the build.
+When changing OBS versions, move the old build directory aside and rebuild.
+
 ### 4) Build script
 
 Script:
@@ -202,6 +237,13 @@ sudo dnf install \
 
 Nota:
 - Mantener consistente la familia FFmpeg (evitar mezclar sin control `*-free` de Fedora con paquetes de RPMFusion).
+
+### Arch Linux con OBS 33 nativo
+
+Para instalar OBS con SE.Live y el navegador personalizado mediante pacman,
+consulta la [guía del PKGBUILD](packaging/arch/README.md). El paquete usa
+la configuración habitual de OBS. Para probarlo con un perfil independiente,
+usa [el script de compilación local](#arch-linux-with-native-obs-33).
 
 ### 4) Script de build
 
